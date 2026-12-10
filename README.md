@@ -1,30 +1,36 @@
 # VectorForge
 
-## v0.9.0 development preview
+**A Rust vector-search and snapshot-concurrency laboratory.**  
+**Version:** 1.0.0-rc.1 · **Status:** Release candidate, not a production-certified database.
 
-Concurrent immutable snapshots, generation-checked publication, bounded snapshot files and a parallel reader benchmark. See [milestones and limits](docs/v0.9.md). AI-assisted educational implementation.
+VectorForge provides an exact cosine-similarity reference index, metadata filters, a static graph-based approximate-search experiment, and immutable reader snapshots with generation-checked publication.
 
-## v0.4.0 milestone
+## Capabilities
 
-Graph exploration uses a binary heap for frontier selection rather than repeatedly sorting the frontier. Run `cargo run --release --example recall` for a seeded 500-row, 16-dimensional, 40-query comparison at multiple visit budgets. Full-budget output must equal exact search. The benchmark is synthetic and not a production performance claim. Static graph construction and the 2,000-row cap are unchanged.
+- Exact cosine top-k search with deterministic tie ordering.
+- Upsert, delete and exact key/value metadata filtering.
+- Versioned binary snapshots with bounds, validation and corruption rejection.
+- A static HNSW-inspired graph-search experiment with a bounded construction size.
+- Immutable Arc reader generations and compare-and-publish updates.
+- Bounded snapshot writes and reproducible concurrent-reader examples.
 
-## v0.3.0 milestone
+## Quick start
 
-`graph::GraphIndex` is an immutable hierarchical graph approximate-search prototype. Each layer has exact neighbor edges and a ring for reachability; deterministic ID hashing selects levels. Search descends with a per-layer visit budget. The full-budget test matches exact top-k; a small synthetic test prints recall@5. Construction is O(N²d) plus sorting and limited to 2,000 rows. This is HNSW-inspired, not a full incremental HNSW implementation; graph metadata filtering and persistence are absent. Rebuild after edits.
+Requires stable Rust and Cargo.
 
-A Rust exact vector-search reference index with metadata filtering and a validated binary snapshot format.
+\`\`\`bash
+cargo test --all-targets
+cargo run
+cargo run --release --example recall
+cargo run --release --example concurrent
+\`\`\`
 
-## Run
+## Architecture and limits
 
-    cargo test
-    cargo run
+The exact index is O(Nd) plus ranking. The graph prototype is static, has O(N²d) construction characteristics and is capped at 2,000 rows; it is not a complete incremental HNSW implementation. Graph persistence and metadata filtering are not implemented. Reader snapshots retain old generations while referenced. Disk snapshots are unauthenticated and must only be loaded from trusted sources. This is a single-process educational implementation, not a distributed vector database.
 
-## v0.2.0
+See [v0.9 implementation notes](docs/v0.9.md) and the [v1.0 release gate](docs/v1.0-release-checklist.md).
 
-- Exact cosine similarity search with deterministic tie ordering.
-- Upsert/delete and dimension, zero-norm and non-finite validation.
-- Exact metadata filters on key/value attributes.
-- Versioned binary snapshots with length bounds, duplicate checks and corruption rejection.
-- Snapshot round-trip and filter tests.
+## License
 
-Search remains exact O(Nd) plus result sorting, not approximate HNSW. The index is in-memory between snapshots. There is no distributed storage, vector quantization, GPU kernel, tenant isolation or production retrieval-quality claim. Snapshot files are unauthenticated and must not be trusted if supplied by an attacker.
+MIT; see [LICENSE](LICENSE).
