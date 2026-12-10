@@ -1,5 +1,9 @@
 # VectorForge
 
+## v0.9.0 development preview
+
+Concurrent immutable snapshots, generation-checked publication, bounded snapshot files and a parallel reader benchmark. See [milestones and limits](docs/v0.9.md). AI-assisted educational implementation.
+
 ## v0.4.0 milestone
 
 Graph exploration uses a binary heap for frontier selection rather than repeatedly sorting the frontier. Run `cargo run --release --example recall` for a seeded 500-row, 16-dimensional, 40-query comparison at multiple visit budgets. Full-budget output must equal exact search. The benchmark is synthetic and not a production performance claim. Static graph construction and the 2,000-row cap are unchanged.

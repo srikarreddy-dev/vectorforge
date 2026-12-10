@@ -1,11 +1,15 @@
 //! Exact cosine search with metadata filters and a validated binary snapshot.
 pub mod graph;
+pub mod concurrent;
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{Cursor, Read};
+use std::io::{Cursor, Read, Write};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::path::Path;
 
 const MAGIC: &[u8; 8] = b"VFORGE02";
+const MAX_SNAPSHOT: usize = 64 * 1024 * 1024;
+static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 const MAX_ROWS: u32 = 1_000_000;
 const MAX_STRING: u32 = 1_048_576;
 
@@ -20,6 +24,7 @@ pub enum Error {
     CorruptSnapshot,
 }
 
+#[derive(Clone)]
 pub struct Index {
     dimension: usize,
     rows: BTreeMap<String, Vec<f64>>,
@@ -116,10 +121,23 @@ impl Index {
 
     pub fn save(&self, path: impl AsRef<Path>) -> Result<(), Error> {
         let path = path.as_ref();
-        if let Some(parent) = path.parent() {
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
             fs::create_dir_all(parent).map_err(|error| Error::Io(error.to_string()))?;
         }
-        let mut bytes = Vec::new();
+        if self.rows.len()>MAX_ROWS as usize{return Err(Error::CorruptSnapshot)}
+        // Preflight the complete encoded size before allocating.
+        let mut size=16usize;
+        for (id,vector) in &self.rows {
+            let metadata=self.metadata.get(id).ok_or(Error::CorruptSnapshot)?;
+            if metadata.len()>1024 || id.len()>MAX_STRING as usize{return Err(Error::CorruptSnapshot)}
+            size=size.checked_add(8+id.len()+vector.len()*8).ok_or(Error::CorruptSnapshot)?;
+            for (k,v) in metadata {
+                if k.len()>MAX_STRING as usize||v.len()>MAX_STRING as usize{return Err(Error::CorruptSnapshot)}
+                size=size.checked_add(8+k.len()+v.len()).ok_or(Error::CorruptSnapshot)?;
+            }
+            if size>MAX_SNAPSHOT{return Err(Error::CorruptSnapshot)}
+        }
+        let mut bytes = Vec::with_capacity(size);
         bytes.extend_from_slice(MAGIC);
         write_u32(&mut bytes, self.dimension as u32);
         write_u32(&mut bytes, self.rows.len() as u32);
@@ -135,13 +153,19 @@ impl Index {
                 write_string(&mut bytes, &value)?;
             }
         }
-        let temp = path.with_extension(format!("tmp-{}", std::process::id()));
-        fs::write(&temp, bytes).map_err(|error| Error::Io(error.to_string()))?;
-        fs::rename(temp, path).map_err(|error| Error::Io(error.to_string()))
+        let temp = path.with_extension(format!("tmp-{}-{}", std::process::id(),NEXT_TEMP.fetch_add(1,Ordering::Relaxed)));
+        let mut file=fs::OpenOptions::new().write(true).create_new(true).open(&temp).map_err(|e|Error::Io(e.to_string()))?;
+        let result=file.write_all(&bytes).and_then(|_|file.sync_all());
+        drop(file);
+        let result=result.and_then(|_|fs::rename(&temp,path));
+        if result.is_err(){let _=fs::remove_file(temp);}
+        result.map_err(|e|Error::Io(e.to_string()))
     }
 
     pub fn load(path: impl AsRef<Path>) -> Result<Self, Error> {
-        let bytes = fs::read(path).map_err(|error| Error::Io(error.to_string()))?;
+        let mut bytes=Vec::new();
+        fs::File::open(path).map_err(|e|Error::Io(e.to_string()))?.take(MAX_SNAPSHOT as u64+1).read_to_end(&mut bytes).map_err(|e|Error::Io(e.to_string()))?;
+        if bytes.len()>MAX_SNAPSHOT{return Err(Error::CorruptSnapshot)}
         let mut cursor = Cursor::new(bytes.as_slice());
         let mut magic = [0_u8; 8];
         cursor.read_exact(&mut magic).map_err(|_| Error::CorruptSnapshot)?;
