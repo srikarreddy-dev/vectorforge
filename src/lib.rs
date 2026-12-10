@@ -1,4 +1,5 @@
 //! Exact cosine search with metadata filters and a validated binary snapshot.
+pub mod evaluation;
 pub mod graph;
 pub mod concurrent;
 use std::collections::BTreeMap;
