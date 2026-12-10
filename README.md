@@ -1,15 +1,24 @@
 # VectorForge
 
-**Vector similarity search and storage — Rust.**
+**Rust exact cosine search reference index.**
 
-AI-assisted educational portfolio project.
+Version 0.1.0 — AI-assisted educational starter, not a production system.
 
-## Status
+## Run
 
-Repository initialized; implementation and verification are pending. No release or working capability is claimed yet.
+Requires Rust stable.
 
-## Planned scope
+    cargo test
+    cargo run
 
-Exact cosine search, persistence, approximate indexing and recall benchmarks.
+## Implemented scope
 
-Development will proceed through versioned milestones with tests, documented limitations and reproducible examples. No production-readiness claim.
+Exact search over normalized vectors, deterministic tie ordering, upsert and delete. Rejects zero-length norms, non-finite values and dimension mismatch. Data is in memory only; each query scores all N vectors in O(Nd) time and sorts in O(N log N).
+
+## Roadmap to v1.0
+
+HNSW graph index, recall evaluation, snapshot persistence, metadata filters, concurrent reads, benchmark and release.
+
+Milestones will be tested before being called complete. No paid services or credentials required.
+
+MIT license.
