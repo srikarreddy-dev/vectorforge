@@ -20,7 +20,7 @@ In Rust, call `vectorforge::evaluation::recall_at_k(&["a".into(), "b".into()], &
 | Edition | Scope | Release requirement |
 |---|---|---|
 | Community | Existing documented core | Available; version and limitations in README |
-| Pro | Bounded recall-at-k helper; Integrated comparison reports and configurable retrieval quality gates | Preview available; remaining features require documented API, positive and negative tests, clean-install verification and versioned outputs |
+| Pro | Bounded recall-at-k and batch worst-query gate; integrated comparison exports and configurable workloads | Preview available; remaining features require documented API, positive and negative tests, clean-install verification and versioned outputs |
 | Team | Shared datasets, baseline registry and review approvals | Planned; demonstrate scope isolation, authorized collaboration, configuration history and conflict handling |
 | Enterprise | Tenant-isolated retrieval, authenticated storage, recovery and reproducible independent workload evidence | Planned; threat model, least privilege, recovery/retention tests, independent review and support terms |
 | Commercial/OEM | Support, integration and separately negotiated add-ons | Not offered; ownership, dependency and written agreement review required |
@@ -40,3 +40,7 @@ Existing MIT grants remain unchanged. Publicly released preview code is not prop
 - [ ] Confirm ownership and notices; obtain approval of commercial terms.
 - [ ] Publish versioned artifacts, user/administrator guides and upgrade/rollback notes.
 - [ ] Independently review and document support/security contact arrangements.
+
+## Batch retrieval gate preview
+
+Use `vectorforge::evaluation::evaluate_batch(&exact_ids, &candidate_ids, k, minimum_recall)` with equivalent ordered query lists. It reports query count, mean recall, worst recall and whether every query meets the requested threshold. Empty/mismatched query sets, invalid thresholds and invalid per-query results fail. The existing `cargo run --release --example recall` benchmark now reports both mean and worst recall. A synthetic gate is not evidence of performance on customer data.
