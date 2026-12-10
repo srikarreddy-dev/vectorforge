@@ -1,5 +1,5 @@
 use std::time::Instant;
-use vectorforge::{Index, graph::GraphIndex};
+use vectorforge::{Index, graph::GraphIndex, evaluation::evaluate_batch};
 
 fn next(state: &mut u64) -> f32 {
     *state ^= *state << 13;
@@ -22,12 +22,14 @@ fn main() {
     let start = Instant::now();
     let exact: Vec<_> = queries.iter().map(|q|index.search(q,10).unwrap()).collect();
     println!("exact_total_ms={:.3}",start.elapsed().as_secs_f64()*1000.0);
+    let exact_ids: Vec<Vec<String>> = exact.iter().map(|rows| rows.iter().map(|r| r.0.clone()).collect()).collect();
     for budget in [16,64,128,500] {
         let start = Instant::now();
         let got: Vec<_> = queries.iter().map(|q|graph.search(q,10,budget).unwrap()).collect();
         let elapsed = start.elapsed();
-        let hits: usize = got.iter().zip(&exact).map(|(a,b)|a.iter().filter(|r|b.iter().any(|e| e.0==r.0)).count()).sum();
-        println!("budget_per_layer={budget} recall_at_10={:.4} total_ms={:.3}",hits as f64/400.0,elapsed.as_secs_f64()*1000.0);
+        let retrieved_ids: Vec<Vec<String>> = got.iter().map(|rows| rows.iter().map(|r| r.0.clone()).collect()).collect();
+        let report = evaluate_batch(&exact_ids, &retrieved_ids, 10, 1.0).unwrap();
+        println!("budget_per_layer={budget} recall_at_10={:.4} worst_recall={:.4} total_ms={:.3}",report.mean_recall,report.worst_recall,elapsed.as_secs_f64()*1000.0);
         if budget==500 { assert_eq!(got,exact); }
     }
 }
