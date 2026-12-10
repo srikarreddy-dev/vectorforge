@@ -1,7 +1,23 @@
 //! Static hierarchical navigable graph experiment, not incremental HNSW.
 //! Each layer has exact nearest-neighbor edges plus a ring for reachability.
 use crate::{Error, Index};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, BinaryHeap};
+use std::cmp::Ordering;
+
+#[derive(Clone, Copy)]
+struct Candidate(usize, f64);
+impl PartialEq for Candidate {
+    fn eq(&self, other: &Self) -> bool { self.cmp(other) == Ordering::Equal }
+}
+impl Eq for Candidate {}
+impl PartialOrd for Candidate {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> { Some(self.cmp(other)) }
+}
+impl Ord for Candidate {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.1.total_cmp(&other.1).then(other.0.cmp(&self.0))
+    }
+}
 
 pub struct GraphIndex {
     ids: Vec<String>,
@@ -65,16 +81,15 @@ impl GraphIndex {
         for edges in self.layers.iter().rev() {
             let mut visited = BTreeSet::from([entry]);
             let first = dot(&q, &self.vectors[entry]);
-            let mut frontier = vec![(entry,first)];
+            let mut frontier = BinaryHeap::from([Candidate(entry,first)]);
             let mut scores = vec![(entry,first)];
             while visited.len() < budget && !frontier.is_empty() {
-                frontier.sort_by(|a,b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)));
-                let (node,_) = frontier.pop().expect("nonempty frontier");
+                let Candidate(node,_) = frontier.pop().expect("nonempty frontier");
                 for &j in &edges[node] {
                     if visited.len() >= budget { break; }
                     if visited.insert(j) {
                         let score = dot(&q,&self.vectors[j]);
-                        frontier.push((j,score));
+                        frontier.push(Candidate(j,score));
                         scores.push((j,score));
                     }
                 }
