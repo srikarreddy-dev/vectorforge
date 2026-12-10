@@ -18,3 +18,5 @@ jobs:
       - run: cargo run
 
       - run: cargo run --release --example recall
+
+      - run: cargo run --release --example concurrent
