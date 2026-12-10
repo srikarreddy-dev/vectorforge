@@ -51,6 +51,25 @@ pub fn evaluate_batch(
     })
 }
 
+#[derive(Debug, PartialEq)]
+pub struct EvaluationProfile {
+    pub schema_version: u32,
+    pub revision: u32,
+    pub k: usize,
+    pub minimum_recall: f64,
+}
+
+impl EvaluationProfile {
+    pub fn evaluate(&self, exact: &[Vec<String>], retrieved: &[Vec<String>])
+        -> Result<RecallReport, &'static str>
+    {
+        if self.schema_version != 1 || self.revision == 0 {
+            return Err("invalid profile version");
+        }
+        evaluate_batch(exact, retrieved, self.k, self.minimum_recall)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -66,6 +85,19 @@ mod tests {
         assert!(evaluate_batch(&exact, &[], 1, 0.5).is_err());
         assert!(evaluate_batch(&exact, &exact, 1, f64::NAN).is_err());
     }
+    #[test]
+    fn reviewed_profile() {
+        let exact = vec![vec!["a".into()]];
+        let empty = vec![vec![]];
+        let mut profile = EvaluationProfile {
+            schema_version: 1, revision: 2, k: 1, minimum_recall: 1.0,
+        };
+        assert!(profile.evaluate(&exact, &exact).unwrap().passed);
+        assert!(!profile.evaluate(&exact, &empty).unwrap().passed);
+        profile.schema_version = 2;
+        assert!(profile.evaluate(&exact, &exact).is_err());
+    }
+
     #[test]
     fn partial_and_empty() {
         let truth = vec!["a".into(), "b".into()];
