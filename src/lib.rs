@@ -1,4 +1,5 @@
 //! Exact cosine search with metadata filters and a validated binary snapshot.
+pub mod graph;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Cursor, Read};
