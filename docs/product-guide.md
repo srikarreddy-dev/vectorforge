@@ -44,3 +44,7 @@ Existing MIT grants remain unchanged. Publicly released preview code is not prop
 ## Batch retrieval gate preview
 
 Use `vectorforge::evaluation::evaluate_batch(&exact_ids, &candidate_ids, k, minimum_recall)` with equivalent ordered query lists. It reports query count, mean recall, worst recall and whether every query meets the requested threshold. Empty/mismatched query sets, invalid thresholds and invalid per-query results fail. The existing `cargo run --release --example recall` benchmark now reports both mean and worst recall. A synthetic gate is not evidence of performance on customer data.
+
+## Versioned review profile (local collaboration preview)
+
+Keep a reviewed Rust `EvaluationProfile { schema_version: 1, revision: 2, k: 10, minimum_recall: 0.95 }` in source control and call `profile.evaluate(&exact_ids, &candidate_ids)`. Unknown schemas, zero revisions and invalid thresholds fail. Retain the profile alongside the report for provenance. This is a typed local contract, not a file loader, registry or authenticated policy.
