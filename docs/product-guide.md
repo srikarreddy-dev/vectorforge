@@ -48,3 +48,7 @@ Use `vectorforge::evaluation::evaluate_batch(&exact_ids, &candidate_ids, k, mini
 ## Versioned review profile (local collaboration preview)
 
 Keep a reviewed Rust `EvaluationProfile { schema_version: 1, revision: 2, k: 10, minimum_recall: 0.95 }` in source control and call `profile.evaluate(&exact_ids, &candidate_ids)`. Unknown schemas, zero revisions and invalid thresholds fail. Retain the profile alongside the report for provenance. This is a typed local contract, not a file loader, registry or authenticated policy.
+
+## Audit evidence preview
+
+Call `vectorforge::evaluation::benchmark_evidence(&profile, &exact_ids, &candidate_ids)` to export a versioned binary record of ordered inputs, policy and recall results. Export is capped at 4 MiB. Write the returned bytes to a trusted local file and hash with `sha256sum evidence.bin` or an approved SHA-256 tool; retain the digest separately. Rust core remains dependency-free. This record contains document IDs; do not share confidential inputs. No embedded cryptographic verifier or signature.

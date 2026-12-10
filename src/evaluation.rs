@@ -70,6 +70,42 @@ impl EvaluationProfile {
     }
 }
 
+/// Versioned binary input evidence for external SHA-256 hashing.
+/// Ordered queries and rankings are significant; no crypto dependency is required.
+pub fn benchmark_evidence(
+    profile: &EvaluationProfile,
+    exact: &[Vec<String>],
+    retrieved: &[Vec<String>],
+) -> Result<Vec<u8>, &'static str> {
+    let report = profile.evaluate(exact, retrieved)?;
+    const MAX: usize = 4 * 1024 * 1024;
+    fn push(out: &mut Vec<u8>, bytes: &[u8]) -> Result<(), &'static str> {
+        if bytes.len() > MAX.saturating_sub(out.len()).saturating_sub(4) || out.len() > MAX - 4 {
+            return Err("evidence size limit");
+        }
+        out.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
+        out.extend_from_slice(bytes);
+        Ok(())
+    }
+    let mut out = b"vectorforge-benchmark-v1\0".to_vec();
+    push(&mut out, &profile.revision.to_be_bytes())?;
+    push(&mut out, &(profile.k as u64).to_be_bytes())?;
+    push(&mut out, &profile.minimum_recall.to_bits().to_be_bytes())?;
+    push(&mut out, &(exact.len() as u64).to_be_bytes())?;
+    for (truth, candidate) in exact.iter().zip(retrieved) {
+        for rows in [truth, candidate] {
+            push(&mut out, &(rows.len() as u64).to_be_bytes())?;
+            for id in rows {
+                push(&mut out, id.as_bytes())?;
+            }
+        }
+    }
+    push(&mut out, &report.mean_recall.to_bits().to_be_bytes())?;
+    push(&mut out, &report.worst_recall.to_bits().to_be_bytes())?;
+    push(&mut out, &[u8::from(report.passed)])?;
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,6 +121,20 @@ mod tests {
         assert!(evaluate_batch(&exact, &[], 1, 0.5).is_err());
         assert!(evaluate_batch(&exact, &exact, 1, f64::NAN).is_err());
     }
+    #[test]
+    fn benchmark_evidence_binds_inputs() {
+        let profile = EvaluationProfile {
+            schema_version: 1, revision: 2, k: 1, minimum_recall: 1.0,
+        };
+        let exact = vec![vec!["a".into()]];
+        let first = benchmark_evidence(&profile, &exact, &exact).unwrap();
+        assert_eq!(first, benchmark_evidence(&profile, &exact, &exact).unwrap());
+        let changed = vec![vec!["b".into()]];
+        assert_ne!(first, benchmark_evidence(&profile, &changed, &changed).unwrap());
+        let oversized = vec![vec!["x".repeat(4 * 1024 * 1024)]];
+        assert!(benchmark_evidence(&profile, &oversized, &oversized).is_err());
+    }
+
     #[test]
     fn reviewed_profile() {
         let exact = vec![vec!["a".into()]];
