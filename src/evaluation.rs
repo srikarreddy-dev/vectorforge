@@ -16,9 +16,56 @@ pub fn recall_at_k(exact: &[String], retrieved: &[String], k: usize) -> Result<f
     Ok(truth.intersection(&got).count() as f64 / truth.len() as f64)
 }
 
+#[derive(Debug, PartialEq)]
+pub struct RecallReport {
+    pub queries: usize,
+    pub mean_recall: f64,
+    pub worst_recall: f64,
+    pub passed: bool,
+}
+
+/// Compare equivalent ordered query sets, gating on the worst query.
+pub fn evaluate_batch(
+    exact: &[Vec<String>],
+    retrieved: &[Vec<String>],
+    k: usize,
+    minimum_recall: f64,
+) -> Result<RecallReport, &'static str> {
+    if exact.is_empty() || exact.len() != retrieved.len() || exact.len() > 10000
+        || !minimum_recall.is_finite() || !(0.0..=1.0).contains(&minimum_recall)
+    {
+        return Err("invalid batch evaluation");
+    }
+    let mut total = 0.0;
+    let mut worst: f64 = 1.0;
+    for (truth, candidate) in exact.iter().zip(retrieved) {
+        let score = recall_at_k(truth, candidate, k)?;
+        total += score;
+        worst = worst.min(score);
+    }
+    Ok(RecallReport {
+        queries: exact.len(),
+        mean_recall: total / exact.len() as f64,
+        worst_recall: worst,
+        passed: worst >= minimum_recall,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn batch_rejects_hidden_regression() {
+        let exact = vec![vec!["a".into()], vec!["b".into()]];
+        let retrieved = vec![vec!["a".into()], vec!["other".into()]];
+        let report = evaluate_batch(&exact, &retrieved, 1, 0.5).unwrap();
+        assert_eq!(report.mean_recall, 0.5);
+        assert_eq!(report.worst_recall, 0.0);
+        assert!(!report.passed);
+        assert!(evaluate_batch(&exact, &exact, 1, 1.0).unwrap().passed);
+        assert!(evaluate_batch(&exact, &[], 1, 0.5).is_err());
+        assert!(evaluate_batch(&exact, &exact, 1, f64::NAN).is_err());
+    }
     #[test]
     fn partial_and_empty() {
         let truth = vec!["a".into(), "b".into()];
