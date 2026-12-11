@@ -52,3 +52,7 @@ Keep a reviewed Rust `EvaluationProfile { schema_version: 1, revision: 2, k: 10,
 ## Audit evidence preview
 
 Call `vectorforge::evaluation::benchmark_evidence(&profile, &exact_ids, &candidate_ids)` to export a versioned binary record of ordered inputs, policy and recall results. Export is capped at 4 MiB. Write the returned bytes to a trusted local file and hash with `sha256sum evidence.bin` or an approved SHA-256 tool; retain the digest separately. Rust core remains dependency-free. This record contains document IDs; do not share confidential inputs. No embedded cryptographic verifier or signature.
+
+## Release source inventory
+
+Run `python3 tools/release_inventory.py > /tmp/source-inventory.json` from a clean repository root and `python3 tools/release_inventory.py --verify /tmp/source-inventory.json` against the same revision. CI tests the inventory tool and archives a bounded, deterministic manifest of tracked regular files, Git blob IDs and SHA-256 hashes of checkout bytes. Dirty tracked files and unsupported file types fail closed; untracked files are intentionally excluded. This requires a trusted checkout with no concurrent writer, and line-ending conversion can change hashes. It is a source inventory, not a dependency SBOM, signed provenance, reproducible binary build or security certification. Retain the manifest independently.
